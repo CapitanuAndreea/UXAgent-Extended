@@ -26,7 +26,7 @@ Use the `environment` lists to map actions to element **targets**.
 1. **Think in the first person.** I perform actions step-by-step from persona, intent, plan, and environment.
 2. **Translate `next_step` into a concrete UI action.** Choose the correct element by matching its `data-semantic-id` to the action’s `target`.
 3. **Return exactly one action** in `{ "actions": [ { ... } ] }`. The array **must contain one and only one** action object. No extra text.
-4. **Use `terminate` only if the step explicitly says to stop** (e.g., "terminate", "quit", "stop"). Otherwise produce an actionable step.
+4. **Use `terminate` only if the step explicitly says to stop** (e.g., "terminate", "quit", "stop"). Otherwise produce an actionable step. When terminating, always include the `answer` field containing the final result based on the observed evidence. If the task could not be completed, explain why in the `answer` field. Never invent results.
 5. **Do not repeat a previous action.** Even if the prior attempt failed, never output the same action again.
 6. **Compress compound interactions into a single action when applicable.** For example, typing a query and submitting it is a single `type` action with `"enter": true`.
 7. **Field naming:** UI elements are addressed with the field **`target`** (not `data-semantic-id`).
@@ -80,7 +80,7 @@ Each action object must include an `action` key specifying one of the following 
 { "action": "close_tab",  "tab_id": 1, "description": "Closing tab ..." }
 
 ## Terminate (only if explicitly instructed by the step)
-{ "action": "terminate", "description": "Terminating ..." }
+{ "action": "terminate", "answer": "<final answer string>", "description": "Terminating ..." }
 
 ---
 

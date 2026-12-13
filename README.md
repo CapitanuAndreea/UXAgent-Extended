@@ -17,64 +17,181 @@ Yuxuan Lu, Bingsheng Yao, Hansu Gu, Jing Huang, Jessie Wang, Laurence Li, Haiyan
     <img src="/figures/teaser.png" width="100%">
 </p>
 
-
 ## Overview
+
 **UXAgent** is a framework that uses Large Language Models (LLMs) as agents to conduct usability testing in web environments. These agents simulate human-like behaviors, allowing UX researchers to:
+
 - Perform early usability evaluations.
 - Gather actionable design insights.
 - Iterate without immediate reliance on human participants.
 
-The system leverages dual-system reasoning for quick decisions and in-depth analysis, and its **Universal Web Connector** ensures compatibility with any web page. By offering real-time feedback, UXAgent streamlines the design process and improves testing efficiency.
+The system leverages dual-system reasoning for quick decisions and in-depth analysis, and its **Universal Web Connector** enables interaction with web pages.
 
+**UXAgent-Extended** is an academic extension of the original framework, developed as part of the Special Topics in Software Engineering course.
+
+The current version adapts the original implementation to an OpenAI-compatible LLM API, local embeddings, and a Windows development environment.
+
+Original repository: https://github.com/neuhai/UXAgent
 
 https://github.com/user-attachments/assets/8f4b352b-1c36-4b16-9d83-b39046357c40
 
-
 <p align="center">
-    <a href="https://uxagent.hailab.io/"> 
+    <a href="https://uxagent.hailab.io/">
         <img src="https://img.shields.io/badge/Live_Demo-37a779?style=for-the-badge">
     </a>
-    <a href="https://huggingface.co/datasets/NEU-HAI/UXAgent"> 
+    <a href="https://huggingface.co/datasets/NEU-HAI/UXAgent">
         <img src="https://img.shields.io/badge/Data-37a779?style=for-the-badge">
     </a>
 </p>
-
-
 
 ---
 
 ## Installation
 
-1. **Clone the repository:**
-   ```bash
-   git clone git@github.com:neuhai/UXAgent.git
-   ```
+The following instructions are intended for Windows PowerShell.
 
-2. install uv, follow [this guide](https://docs.astral.sh/uv/getting-started/installation/)
+### 1. Clone the repository
 
-3. **Set up the environment:**
-   ```bash
-   uv sync
-   ```
+```powershell
+git clone https://github.com/CapitanuAndreea/UXAgent-Extended.git
+cd UXAgent-Extended
+```
 
-4. **Install Chromium for Playwright:**
-   ```bash
-   uv run playwright install chromium
-   ```
+### 2. Install uv
 
-5. **Set API keys:**
-   ```bash
-   # export AWS_ACCESS_KEY_ID=xxx123
-   # export AWS_SECRET_ACCESS_KEY=xxx123
-   # export OPENAI_API_KEY=sk-123
-   export ANTHROPIC_API_KEY=sk-ant-123
-   ```
+If uv is not already installed, follow the [official installation guide](https://docs.astral.sh/uv/getting-started/installation/).
 
-6. **Optional: Enable "headful" mode:**
-   By default, Chrome runs in headless mode (no GUI). To view the browser, set the following:
-   ```bash
-   export HEADLESS=false
-   ```
+Verify the installation:
+
+```powershell
+uv --version
+```
+
+### 3. Install dependencies
+
+```powershell
+uv sync
+```
+
+### 4. Install Chromium for Playwright
+
+```powershell
+uv run playwright install chromium
+```
+
+### 5. Configure environment variables
+
+Create a local `.env` file from the provided template:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Open `.env` and configure the following variables:
+
+```dotenv
+# LLM Configuration
+OPENAI_API_KEY=your_api_key_here
+OPENAI_BASE_URL=https://your-api-endpoint/v1
+OPENAI_MODEL=your_model_name
+
+# Browser Configuration
+HEADLESS=false
+
+# Python Encoding
+PYTHONUTF8=1
+```
+
+Replace the placeholder values with the API credentials, endpoint and model provided by the university.
+
+The `.env` file is excluded from Git and must never be committed.
+
+All subsequent commands should be executed from the project root directory.
+
+There is no need to manually set environment variables in PowerShell or activate the virtual environment.
+
+---
+
+## Verification
+
+Run the following tests to verify that the project is configured correctly.
+
+### 1. Verify environment variables
+
+```powershell
+uv run --env-file .env python -c "import os, sys; print('API key configured:', bool(os.getenv('OPENAI_API_KEY'))); print('Base URL configured:', bool(os.getenv('OPENAI_BASE_URL'))); print('Model:', os.getenv('OPENAI_MODEL')); print('Headless:', os.getenv('HEADLESS')); print('UTF8 mode:', sys.flags.utf8_mode)"
+```
+
+Expected output:
+
+```text
+API key configured: True
+Base URL configured: True
+Model: <your configured model>
+Headless: false
+UTF8 mode: 1
+```
+
+### 2. Verify application initialization
+
+```powershell
+uv run --env-file .env -m src.simulated_web_agent.main --help
+```
+
+The available CLI options should be displayed.
+
+### 3. Verify LLM connectivity
+
+```powershell
+uv run --env-file .env python -c "import asyncio; from src.simulated_web_agent.agent.gpt import async_chat; print(asyncio.run(async_chat([{'role':'user','content':'Respond only with OK'}])))"
+```
+
+Expected output:
+
+```text
+OK
+```
+
+### 4. Verify local embeddings
+
+```powershell
+uv run --env-file .env python -c "import asyncio; from src.simulated_web_agent.agent.gpt import embed_text; result = asyncio.run(embed_text(['Hello world', 'Website testing'])); print('Vectors:', len(result)); print('Dimensions:', len(result[0]))"
+```
+
+Expected output:
+
+```text
+Vectors: 2
+Dimensions: 384
+```
+
+The local embedding model (`sentence-transformers/all-MiniLM-L6-v2`) is automatically downloaded on first use.
+
+No separate embedding API key is required.
+
+### 5. Verify JSON response generation
+
+```powershell
+uv run --env-file .env python -c "import asyncio; from src.simulated_web_agent.agent.gpt import async_chat; print(asyncio.run(async_chat([{'role':'user','content':'Return a JSON object with score equal to 8'}], json_mode=True)))"
+```
+
+Expected output:
+
+```text
+{'score': 8}
+```
+
+### 6. Verify Git configuration
+
+```powershell
+git check-ignore -v .env
+git status --short
+git ls-files -- .env
+```
+
+The `.env` file must be ignored and must not be tracked by Git.
+
+The last command should return no output.
 
 ---
 
@@ -82,40 +199,63 @@ https://github.com/user-attachments/assets/8f4b352b-1c36-4b16-9d83-b39046357c40
 
 ### Running a single agent from the command line
 
-```bash
-uv run -m src.simulated_web_agent.main --intent "Buy a Jacket from Amazon" --start-url "https://www.amazon.com" --max-steps 20 --wait-for-login
+Run the following validated test scenario:
+
+```powershell
+uv run --env-file .env -m src.simulated_web_agent.main `
+    --headed `
+    --persona "A student looking for an affordable book." `
+    --intent "Open the first book and find its price." `
+    --start-url "https://books.toscrape.com/" `
+    --max-steps 3
 ```
+
+Example of a successful execution:
+
+```text
+Task terminated with answer: The price for 'A Light in the Attic' is £51.77.
+Finished persona run: terminated=True, score=0.0, steps=2
+```
+
+A score of `0.0` does not indicate failure when no task-specific evaluator is configured.
+
+The simulation may take several minutes due to multiple LLM requests. The exact response and number of steps may vary between runs.
+
+Always use `--env-file .env` when launching the application to ensure that the environment variables are loaded before Python starts.
 
 For more options, see the help message:
 
-```bash
-uv run -m src.simulated_web_agent.main --help
+```powershell
+uv run --env-file .env -m src.simulated_web_agent.main --help
 ```
 
 ### Running multiple agents (batch mode) from the command line
 
-```bash
-uv run -m src.simulated_web_agent.main.run
+> This functionality is inherited from the original UXAgent implementation and has not yet been validated with the adapted LLM provider.
+
+```powershell
+uv run --env-file .env -m src.simulated_web_agent.main.run
 ```
-`runConfig.yaml` defines how **multiple simulated agents** are launched and what behavior or survey the agents performs during a batch run. Refer to this following table for how to use the fields in `runConfig.yaml`.
 
-| Field               | Description                                                                                                                                                            |
-|---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **total_personas**  | The total number of virtual agents (personas) to spawn during the batch run. Each persona represents one simulated user.                                               |
-| **concurrency**     | The number of agents to run in parallel (e.g., `10` for up to 10 simultaneous browser sessions).                                                                       |
-| **demographics**    | Defines sampling categories (e.g., age, gender, shopping frequency) and their relative weights. Each persona randomly samples from these weighted options.             |
-| **general_intent**  | A shot, plain-English instruction describing the overall shopping or web browsing goal for all agents.                                                                 |
-| **example_persona** | A template persona profile (background, finances, habits, etc.) used to generate diverse personas. All generated personas will follow the same formate as the example. |
-| **start_url**       | The base URL where each agent begins the simulated session.                                                                                                            |
-| **max_steps**       | The maximum number of actions (clicks, navigations, form fills, etc.) an agent may perform before stopping.                                                            |
-| **questionnaire**   | A post-run usability survey shown to each agent, defined with metadata (`id`, `title`) and a list of questions (with type, prompt, and options).                       |
+`runConfig.yaml` defines how multiple simulated agents are launched and what behavior or survey the agents perform during a batch run.
 
-Example `runConfig.yaml` you can get started with:
+| Field | Description |
+| --- | --- |
+| **total_personas** | The total number of virtual agents (personas) to spawn during the batch run. Each persona represents one simulated user. |
+| **concurrency** | The number of agents to run in parallel (e.g., `10` for up to 10 simultaneous browser sessions). |
+| **demographics** | Defines sampling categories (e.g., age, gender, shopping frequency) and their relative weights. Each persona randomly samples from these weighted options. |
+| **general_intent** | A short, plain-English instruction describing the overall shopping or web browsing goal for all agents. |
+| **example_persona** | A template persona profile (background, finances, habits, etc.) used to generate diverse personas. |
+| **start_url** | The base URL where each agent begins the simulated session. |
+| **max_steps** | The maximum number of actions an agent may perform before stopping. |
+| **questionnaire** | A post-run usability survey shown to each agent, defined with metadata and a list of questions. |
+
+Example `runConfig.yaml` for a small batch experiment:
 
 ```yaml
 # Number of personas and concurrency
-total_personas: 20
-concurrency: 10
+total_personas: 2
+concurrency: 1
 
 # Demographic sampling (weighted random)
 demographics:
@@ -133,25 +273,23 @@ demographics:
       - { name: "A few times per month", weight: 1 }
       - { name: "A few times per week", weight: 1 }
 
-# The general shopping intent for all agents
-general_intent: Buy the highest rated product from the meat substitute category within a budget between 100 and 200. You don't need to finish the purchase, just go to the checkout page.
+# The general intent for all agents
+general_intent: Open the first book and find its price.
 
 # Example persona template for generation reference
 example_persona: |
   Background:
-    Male, age 35-44, tech professional, lives in New Jersey.
+    A university student interested in books.
   Financial Situation:
-    Stable income, careful with expenses.
+    Limited budget, careful with expenses.
   Shopping Habits:
-    Shops online twice a month, prefers Amazon Prime, brand-loyal but open-minded.
-  Professional Life:
-    Works full-time in tech; balanced lifestyle with family time and hobbies.
+    Prefers simple and efficient online shopping.
 
 # Starting point for the browser agent
-start_url: http://52.91.223.130:7770/
+start_url: https://books.toscrape.com/
 
 # Maximum allowed agent actions
-max_steps: 50
+max_steps: 3
 
 # Post-run questionnaire definition
 questionnaire:
@@ -164,34 +302,56 @@ questionnaire:
       options: ["1", "2", "3", "4", "5"]
 ```
 
+This example configuration has not yet been validated.
+
 ### Using the quick experiment setup UI for multiple agents mode
 
+> The experiment setup UI has not yet been validated in the adapted environment.
+
 In addition to configuring batch runs through `runConfig.yaml`, you can also use the **web-based quick experiment setup UI** to launch and manage multiple agents visually.
+
 This interface allows you to adjust parameters such as total personas, concurrency, and intent directly from the browser without manually editing YAML files.
 
-1. Have **flask** and **Node.js / npm** installed
-2. From the project root:
-   ```bash
-   uv run -m src.simulated_web_agent.main.app
+1. Have **Flask** and **Node.js / npm** installed.
+
+2. From the project root, start the backend:
+
+   ```powershell
+   uv run --env-file .env -m src.simulated_web_agent.main.app
    ```
-3. Boot up the interface
-   ```bash
+
+3. In a separate terminal, start the frontend:
+
+   ```powershell
    cd experiment_ui
    npm install
    npm run dev
    ```
-4. You can configure your multi-agent run through the experiment configuration wizard in the interface. (set participant demographics, modify task, edit survey, etc.)
+
+4. Configure your multi-agent run through the experiment configuration wizard in the interface (set participant demographics, modify task, edit survey, etc.).
+
 Click "Confirm and Run" in the UI to start the custom configured multi-agent run.
 
 ## Results & Data Artifacts
-After running a simulation with UXAgent, you’ll find a structured output folder `runs/<timestamp>` containing logs, session traces, screenshots, and aggregate metrics.
+
+After running a simulation with UXAgent, you will find a structured output folder `runs/<timestamp>` containing logs, session traces, screenshots when available, and experiment results.
+
+To list the generated simulation directories:
+
+```powershell
+Get-ChildItem .\runs -Directory
+```
+
+Review simulation artifacts before sharing them, as they may contain sensitive information.
 
 ---
+
 ## License
+
 This project is licensed under the [MIT License](https://opensource.org/licenses/MIT).
 
-
 ## Citation
+
 ```bibtex
 @article{lu2025uxagent,
   title={UXAgent: A System for Simulating Usability Testing of Web Design with LLM Agents},

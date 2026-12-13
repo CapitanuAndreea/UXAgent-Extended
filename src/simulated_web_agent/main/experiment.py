@@ -140,7 +140,7 @@ async def _run_for_persona_and_intent(
                 current_url = obs["tabs"][0].get("url")
                 print("Current url:", current_url)
             with open(
-                trace_dir / "simp_html" / f"simp_html_{steps_taken}.html", "w"
+                trace_dir / "simp_html" / f"simp_html_{steps_taken}.html", "w", encoding="utf-8"
             ) as f:
                 f.write(obs["html"])
             with open(

@@ -1,4 +1,7 @@
 import asyncio
+import os
+from functools import lru_cache
+from sentence_transformers import SentenceTransformer
 import json
 import time
 from pathlib import Path
@@ -22,136 +25,50 @@ from litellm.router import Router
 
 from . import context
 
-provider = "openai"  # "openai" or "aws" or "anthropic"
+load_dotenv()
 
+provider = "openai"
 prompt_dir = Path(__file__).parent.absolute() / "shop_prompts"
 
-chat_router = Router(
-    model_list=[
-        {
-            "model_name": "openai",
-            "litellm_params": {
-                "model": "openai/gpt-5-mini",
-                "reasoning_effort": "minimal",
-            },
-        },
-        {
-            "model_name": "aws",
-            "litellm_params": {
-                "model": "bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0",
-                "thinking": {
-                    "type": "disabled",
-                },
-            },
-        },
-        {
-            "model_name": "anthropic",
-            "litellm_params": {
-                "model": "claude-sonnet-4-20250514",
-            },
-        },
-        {
-            "model_name": "openai_thinking",
-            "litellm_params": {
-                "model": "openai/gpt-5-mini",
-                "reasoning_effort": "high",
-            },
-        },
-        {
-            "model_name": "aws_thinking",
-            "litellm_params": {
-                "model": "bedrock/global.anthropic.claude-sonnet-4-5-20250929-v1:0",
-                "thinking": {
-                    "type": "enabled",
-                    "budget_tokens": 32000,
-                },
-            },
-        },
-        {
-            "model_name": "anthropic_thinking",
-            "litellm_params": {
-                "model": "claude-sonnet-4-20250514",
-                "thinking": {
-                    "type": "enabled",
-                    "budget_tokens": 32000,
-                },
-            },
-        },
-    ]
-)
+LLM_MODEL = os.getenv("OPENAI_MODEL")
+LLM_API_BASE = os.getenv("OPENAI_BASE_URL")
+LLM_API_KEY = os.getenv("OPENAI_API_KEY")
 
-slow_chat_router = Router(
-    model_list=[
-        {
-            "model_name": "openai",
-            "litellm_params": {"model": "openai/gpt-5", "reasoning_effort": "minimal"},
-        },
-        {
-            "model_name": "aws",
-            "litellm_params": {
-                "model": "bedrock/global.anthropic.claude-sonnet-4-5-20250929-v1:0",
-                "thinking": {
-                    "type": "disabled",
-                },
-            },
-        },
-        {
-            "model_name": "anthropic",
-            "litellm_params": {
-                "model": "claude-sonnet-4-20250514",
-            },
-        },
-        {
-            "model_name": "openai_thinking",
-            "litellm_params": {"model": "openai/gpt-5", "reasoning_effort": "high"},
-        },
-        {
-            "model_name": "aws_thinking",
-            "litellm_params": {
-                "model": "bedrock/global.anthropic.claude-sonnet-4-5-20250929-v1:0",
-                "thinking": {
-                    "type": "enabled",
-                    "budget_tokens": 32000,
-                },
-            },
-        },
-        {
-            "model_name": "anthropic_thinking",
-            "litellm_params": {
-                "model": "claude-sonnet-4-20250514",
-                "thinking": {
-                    "type": "enabled",
-                    "budget_tokens": 32000,
-                },
-            },
-        },
-    ]
-)
+if not all([LLM_MODEL, LLM_API_BASE, LLM_API_KEY]):
+    raise RuntimeError(
+        "Missing LLM configuration. "
+        "Create a .env file based on .env.example."
+    )
 
-embed_router = Router(
-    model_list=[
-        {
-            "model_name": "openai",
-            "litellm_params": {"model": "openai/text-embedding-3-small"},
-        },
-        {
-            "model_name": "aws",
-            "litellm_params": {
-                "model": "bedrock/cohere.embed-english-v3",
-                "input_type": "search_document",
-                "truncate": "END",
-            },
-        },
-    ]
-)
+def create_router():
+    return Router(
+        model_list=[
+            {
+                "model_name": name,
+                "litellm_params": {
+                    "model": f"openai/{LLM_MODEL}",
+                    "api_base": LLM_API_BASE,
+                    "api_key": LLM_API_KEY,
+                },
+            }
+            for name in ["openai", "openai_thinking"]
+        ]
+    )
 
 
-load_dotenv()  # load anthropic api key from .env
-anthropic_client = anthropic.Anthropic()
+chat_router = create_router()
+slow_chat_router = create_router()
 anthropic_model = "claude-sonnet-4-20250514"
 
 
-def async_retry(times=10):
+@lru_cache(maxsize=1)
+def get_embedding_model():
+    return SentenceTransformer(
+        "sentence-transformers/all-MiniLM-L6-v2", device="cpu"
+    )
+
+
+def async_retry(times=3):
     def func_wrapper(f):
         async def wrapper(*args, **kwargs):
             wait = 1
@@ -218,7 +135,7 @@ async def async_chat(
     model="small",
     json_mode=False,
     log=True,
-    max_tokens=64000,
+    max_tokens=8192,
     enable_thinking=None,
     **kwargs,
 ):
@@ -305,13 +222,6 @@ def chat(
 
     router = chat_router if model == "small" else slow_chat_router
     call_kwargs: Dict[str, Any] = dict(**kwargs)
-    if enable_thinking:
-        call_kwargs["thinking"] = {
-            "type": "enabled",
-            "budget_tokens": enable_thinking
-            if isinstance(enable_thinking, int)
-            else 1024,
-        }
     if json_mode and provider == "openai":
         call_kwargs["response_format"] = {"type": "json_object"}
 
@@ -330,19 +240,18 @@ def chat(
 
 
 async def embed_text(texts: list[str]) -> list[list[float]]:
-    """
-    Embed a list of texts using the provider configured in /src/simulated_web_agent/agent/gpt.py
-
-    Returns:
-        List of list[float] representing each of the embedded texts
-    """
-    try:
-        response = await embed_router.aembedding(model=provider, input=texts)
-        return [e["embedding"] for e in response.data]
-    except Exception as e:
-        print(texts)
-        print(e)
-        raise e
+    """Generate text embeddings using a local model."""
+    if not texts:
+        return []
+    model = await asyncio.to_thread(get_embedding_model)
+    embeddings = await asyncio.to_thread(
+        model.encode,
+        texts,
+        normalize_embeddings=True,
+        convert_to_numpy=True,
+        show_progress_bar=False,
+    )
+    return embeddings.tolist()
 
 
 def chat_anthropic_computer_use(
@@ -351,10 +260,11 @@ def chat_anthropic_computer_use(
     model=anthropic_model,
     screen_width: int = 1024,
     screen_height: int = 768,
-) -> (list[BetaToolUseBlockParam], list[Dict, Any]):
+) -> Any:
     """
     Given a system block and JSON messages, return the tool use block generated by the computer use tool
     """
+    anthropic_client = anthropic.Anthropic()
     response = anthropic_client.beta.messages.create(
         model=model,
         max_tokens=1024,
