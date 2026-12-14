@@ -207,9 +207,26 @@ class AgentPolicy(BasePolicy):
         return "\n".join(self.agent.format_memories(self.agent.memory.memories))
 
     async def close(self):
-        if self.slow_loop_task is not None:
-            self.slow_loop_task.cancel()
+        if not hasattr(self, "_close_lock"):
+            self._close_lock = asyncio.Lock()
+
+        async with self._close_lock:
+            task = self.slow_loop_task
+            if task is None:
+                return
+
             self.slow_loop_task = None
+            if not task.done():
+                task.cancel()
+
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+            except Exception:
+                logger.exception("Slow loop stopped with an error")
+
+            logger.info("AgentPolicy slow loop stopped")
 
     # def forward(self, observation, available_actions):
     #     return asyncio.run(self._forward(observation, available_actions))

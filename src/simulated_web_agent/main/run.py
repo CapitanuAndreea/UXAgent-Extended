@@ -39,6 +39,7 @@ async def run_async(
     headless: bool = False,
     concurrency: int = 4,
     example_persona: str = None,
+    rng_seed: int | None = None,
     # Pass in a callback for updating progress
     on_progress: Optional[Callable[[dict], None]] = None,
 ):
@@ -54,6 +55,7 @@ async def run_async(
             {"phase": "personas", "status": "progress", "current": k, "total": n}
         ),
         example_text=example_persona,
+        rng_seed=rng_seed,
     )
     # generation ends here
     ping(
@@ -129,5 +131,6 @@ if __name__ == "__main__":
             example_persona=cfg["example_persona"],
             concurrency=cfg["concurrency"],
             headless=True,
+            rng_seed=cfg.get("rng_seed"),
         )
     )

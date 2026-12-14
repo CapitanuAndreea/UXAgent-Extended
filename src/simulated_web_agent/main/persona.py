@@ -32,8 +32,9 @@ def prepare_cumulative_distribution(ratio_dict: dict[str, float]):
     return cumulative
 
 
-def sample_from_cumulative(cumulative):
-    r = random.random()
+def sample_from_cumulative(cumulative, rng: random.Random | None = None):
+    rng = rng or random
+    r = rng.random()
     for prob, k in cumulative:
         if r <= prob:
             return k
@@ -81,14 +82,14 @@ async def _generate_one(
     # sample values for each demographic dimension
     sampled: dict[str, str] = {}
     for attr_name, cum in demographics_cum:
-        choice = sample_from_cumulative(cum)
+        choice = sample_from_cumulative(cum, r)
         sampled[attr_name] = str(choice)
 
     # for diversity: pick some previous personas as examples
     # and ensure the generated persona deviates from those
     if previous_personas:
         num_examples = min(len(previous_personas), 3)
-        examples = random.sample(previous_personas, num_examples)
+        examples = r.sample(previous_personas, num_examples)
         example_text = "\n\n".join(examples)
     else:
         example_text = example_persona

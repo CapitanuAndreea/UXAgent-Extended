@@ -20,34 +20,44 @@ logger = logging.getLogger(__name__)
 
 # context manager to log api calls
 class LogApiCall:
+    def __init__(self, agent=None):
+        self.agent = agent
+
     def __enter__(self):
-        Agent.api_call_count += 1
-        logger.info("API call count: %s", Agent.api_call_count)
+        if self.agent is None:
+            self.agent = getattr(self, "_agent", None)
+        if self.agent is not None:
+            self.agent.api_call_count += 1
+            self.call_number = self.agent.api_call_count
+            logger.info("API call count: %s", self.call_number)
+        else:
+            Agent.api_call_count += 1
+            self.call_number = Agent.api_call_count
+            logger.info("API call count: %s", self.call_number)
         self.method_name = inspect.currentframe().f_back.f_code.co_name
         self.retrieve_result = []
         self.request = []
         self.response = []
         self.start_time = time.time()
-        context.api_call_manager.set(self)
+        self.context_token = context.api_call_manager.set(self)
 
     def __exit__(self, exc_type, exc_value, traceback):
-        context.api_call_manager.set(None)
-        with open(
-            context.run_path.get()
-            / "api_trace"
-            / f"api_trace_{Agent.api_call_count}.json",
-            "w",
-        ) as f:
-            json.dump(
-                {
-                    "request": self.request,
-                    "response": self.response,
-                    "method_name": self.method_name,
-                    "retrieve_result": self.retrieve_result,
-                    "time": time.time() - self.start_time,
-                },
-                f,
-            )
+        context.api_call_manager.reset(self.context_token)
+        run_path = context.run_path.get()
+        if run_path is not None:
+            trace_dir = run_path / "api_trace"
+            trace_dir.mkdir(parents=True, exist_ok=True)
+            with open(trace_dir / f"api_trace_{self.call_number}.json", "w") as f:
+                json.dump(
+                    {
+                        "request": self.request,
+                        "response": self.response,
+                        "method_name": self.method_name,
+                        "retrieve_result": self.retrieve_result,
+                        "time": time.time() - self.start_time,
+                    },
+                    f,
+                )
         logger.info(f"API Call time: {time.time() - self.start_time}")
 
 
@@ -65,6 +75,7 @@ class Agent:
         self.persona = persona
         self.intent = intent
         self.current_plan = None
+        self.api_call_count = 0
 
     async def perceive(self, environment):
         environment_full = json.dumps(environment)
@@ -73,7 +84,7 @@ class Agent:
             environment_full = environment_full.replace(denied_word, "***")
         # print(environment_full)
         logger.info("agent perceiving environment...")
-        with LogApiCall():
+        with LogApiCall(self):
             request = [
                 {"role": "system", "content": PERCEIVE_PROMPT},
                 {"role": "user", "content": environment_full},
@@ -110,7 +121,7 @@ class Agent:
                 break
         assert last_action is not None
         assert last_plan is not None
-        with LogApiCall():
+        with LogApiCall(self):
             resp = await async_chat(
                 [
                     {"role": "system", "content": FEEDBACK_PROMPT},
@@ -247,7 +258,7 @@ class Agent:
 
     async def plan(self):
         logger.info("planning ...")
-        with LogApiCall():
+        with LogApiCall(self):
             memories = await self.memory.retrieve(
                 self.intent,
                 include_recent_observation=True,
@@ -309,7 +320,7 @@ class Agent:
         await self.memory.add_memory_piece(self.current_plan)
 
     async def act(self, env):
-        with LogApiCall():
+        with LogApiCall(self):
             memories = await self.memory.retrieve(
                 self.current_plan.next_step,
                 trigger_update=False,

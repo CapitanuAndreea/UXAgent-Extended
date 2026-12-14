@@ -28,6 +28,7 @@ async def _run_for_persona_and_intent(
     wait_for_login: bool = False,
     env_setup_hook: Callable = None,
     env_wait_hook: Callable = None,
+    headless: Optional[bool] = None,
 ):
     persona = persona_info["persona"]
     intent = persona_info["intent"]
@@ -67,13 +68,22 @@ async def _run_for_persona_and_intent(
             return
         # input()
         # save screenshot
-        await env.page.screenshot(
-            path=trace_dir / "screenshot" / f"screenshot_{steps_taken}_full_page.png",
-            full_page=True,
-        )
-        await env.page.screenshot(
-            path=trace_dir / "screenshot" / f"screenshot_{steps_taken}.png",
-        )
+        try:
+            await env.page.screenshot(
+                path=trace_dir / "screenshot" / f"screenshot_{steps_taken}_full_page.png",
+                full_page=True,
+                timeout=5000,
+            )
+        except Exception as e:
+            log.warning(f"[{run_uid}] full-page screenshot timed out: {e}")
+
+        try:
+            await env.page.screenshot(
+                path=trace_dir / "screenshot" / f"screenshot_{steps_taken}.png",
+                timeout=5000,
+            )
+        except Exception as e:
+            log.warning(f"[{run_uid}] screenshot timed out: {e}")
         # get scroll top position
         scroll_top = await env.page.evaluate("window.scrollY")
         with open(trace_dir / "screenshot" / f"scroll_top_{steps_taken}.txt", "w") as f:
@@ -115,10 +125,13 @@ async def _run_for_persona_and_intent(
         await page.close()
 
     log.info(f"[{run_uid}] env created")
+    policy = None
     try:
         policy = AgentPolicy(persona, intent)
-        print("setting up env with headless = " + str(cfg.environment.browser.launch_options.headless))
-        await env.setup(task_to_use, headless=cfg.environment.browser.launch_options.headless)
+        effective_headless = _resolve_headless(cfg, headless)
+        cfg.environment.browser.launch_options.headless = effective_headless
+        print("setting up env with headless = " + str(effective_headless))
+        await env.setup(task_to_use, headless=effective_headless)
 
         if wait_for_login:
             env.debug_pause()
@@ -162,7 +175,11 @@ async def _run_for_persona_and_intent(
                 f.write(policy.agent.observation)
             # save memory trace
             with open(trace_dir / "memory_trace.json", "w") as f:
-                json.dump(policy.agent.memory.memories, f)
+                json.dump(
+                    [memory.__json__() for memory in policy.agent.memory.memories],
+                    f,
+                    indent=2,
+                )
             print(f"Taking action {action}")
             print(f"Action: {steps_taken + 1} out of {max_steps}")
             obs = await env.step(action)
@@ -175,6 +192,18 @@ async def _run_for_persona_and_intent(
             f"Finished persona run: terminated={obs.get('terminated')}, "
             f"score={obs.get('score')}, steps={steps_taken}"
         )
+
+        if policy is not None:
+            await policy.close()
+
+        # Stop the slow loop before writing the final memory snapshot.
+        if policy is not None:
+            with open(trace_dir / "memory_trace.json", "w") as f:
+                json.dump(
+                    [memory.__json__() for memory in policy.agent.memory.memories],
+                    f,
+                    indent=2,
+                )
 
         # ---- save final memory trace ----
         final_memories_str = policy.get_formatted_memories()
@@ -192,6 +221,30 @@ async def _run_for_persona_and_intent(
         except Exception:
             pass
     finally:
+        if policy is not None:
+            try:
+                await policy.close()
+                log.info(f"[{run_uid}] AgentPolicy slow loop closed")
+            except Exception as e:
+                log.exception(f"[{run_uid}] policy.close() raised: {e!r}")
+
+            try:
+                with open(trace_dir / "memory_trace.json", "w") as f:
+                    json.dump(
+                        [memory.__json__() for memory in policy.agent.memory.memories],
+                        f,
+                        indent=2,
+                    )
+                trace_file = trace_dir / f"{run_name}.txt"
+                trace_file.write_text(
+                    policy.get_formatted_memories(),
+                    encoding="utf-8",
+                )
+            except Exception as e:
+                log.exception(
+                    f"[{run_uid}] final memory trace save raised: {e!r}"
+                )
+
         try:
             log.info(f"[{run_uid}] closing env...")
             await asyncio.wait_for(asyncio.shield(env.close()), timeout=10)
@@ -207,6 +260,12 @@ def _load_cfg(config_name: str = "base"):
         cfg = compose(config_name=config_name)
     return cfg
 
+
+def _resolve_headless(cfg: DictConfig, headless: Optional[bool]) -> bool:
+    if headless is not None:
+        return bool(headless)
+    return bool(cfg.environment.browser.launch_options.headless)
+
 async def experiment_async(
     agents: List[Dict[str, str]],
     start_url: str,
@@ -219,6 +278,7 @@ async def experiment_async(
     on_progress: Optional[Callable[[int, int], None]] = None,
 ) -> None:
     cfg = _load_cfg(config_name=config_name)
+    cfg.environment.browser.launch_options.headless = bool(headless)
     if concurrency:
         cfg.environment.browser.user_data_dir = None
     gpt.provider = cfg.llm_provider
@@ -243,6 +303,7 @@ async def experiment_async(
                 persona_info=entry,
                 start_url=start_url,
                 max_steps=max_steps,
+                headless=headless,
             )
 
         # --- progress tick ---

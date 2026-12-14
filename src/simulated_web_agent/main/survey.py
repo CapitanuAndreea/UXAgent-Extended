@@ -12,6 +12,19 @@ logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
 
 
+def _safe_json_loads(value: Any) -> Any:
+    if isinstance(value, dict):
+        return value
+    if not isinstance(value, str):
+        logger.warning("Survey response has unsupported type %s.", type(value).__name__)
+        return {"raw": str(value)}
+    try:
+        return json.loads(value)
+    except json.JSONDecodeError:
+        logger.warning("Model did not return valid JSON; returning raw text.")
+        return {"raw": value}
+
+
 async def run_survey(
     trace_dirs: list[Path],
     questionnaire: dict[str, Any],
@@ -35,13 +48,6 @@ async def run_survey(
     """
     # ---------- Small helpers (scoped to this function) ----------
     SURVEY_PROMPT = load_prompt("survey")
-
-    def _safe_json_loads(text: str) -> Any:
-        try:
-            return json.loads(text)
-        except json.JSONDecodeError:
-            logger.warning("Model did not return valid JSON; returning raw text.")
-            return {"raw": text}
 
     async def _generate_response_dict(trace_dir: Path) -> dict[str, Any]:
         # System prompt from your prompt loader; user content is questionnaire + memory
