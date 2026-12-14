@@ -251,6 +251,7 @@ uv run --env-file .env -m src.simulated_web_agent.main.run
 | **questionnaire** | A post-run usability survey shown to each agent, defined with metadata and a list of questions. |
 | **functional_detection** | Optional. Set to `true` to report action execution errors after the batch run. Defaults to `false`. |
 | **accessibility_detection** | Optional. Set to `true` to analyze saved HTML snapshots for accessibility issues after the batch run. Defaults to `false`. |
+| **ai_reviewer** | Optional. Set to `true` to analyze only existing detector reports and write a prioritized review. Does not enable detectors. Defaults to `false`. |
 
 Example `runConfig.yaml` for a small batch experiment:
 
@@ -329,6 +330,18 @@ accessibility_detection: true
 For a single-agent run, pass `--accessibility-detection` to the CLI. After the run, the detector writes `accessibility_issues.json` beside the run traces. It analyzes saved HTML snapshots offline and includes the snapshot, step, page URL, and element target as evidence. Runs without saved HTML snapshots are skipped.
 
 This MVP uses static HTML heuristics; it is not a complete WCAG audit and cannot evaluate rendered color contrast, keyboard behavior, focus order, or dynamic content. Review findings before treating them as confirmed accessibility barriers.
+
+### AI Reviewer (evidence-based MVP)
+
+For batch mode, enable the reviewer independently in `conf/runConfig.yaml`:
+
+```yaml
+ai_reviewer: true
+```
+
+For a single-agent run, pass `--ai-reviewer`. The reviewer never enables detectors. It reads only reports already produced in that run and writes `ai_review.json`. The report records each detector as `completed`, `not_run`, `running`/`interrupted`, `failed`, `skipped`, or `unknown`; a completed detector with zero issues is distinct from a missing report. Older runs without an execution-status manifest use `unknown` when the report is absent rather than treating it as a clean result.
+
+The review follows three explicit LLM stages: candidate analysis and correlation, evidence-focused verification, then severity/prioritization decisions. Deterministic checks validate that cited source findings and evidence references exist, that every input finding is accounted for, and that unsupported findings are not recommended for immediate fixes. Original detector findings and evidence remain in the output for traceability. Model-assisted verification still requires human review.
 
 ### Using the quick experiment setup UI for multiple agents mode
 

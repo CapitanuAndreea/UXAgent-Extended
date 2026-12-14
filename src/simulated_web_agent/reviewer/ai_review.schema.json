@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uxagent-extended.local/schemas/ai_review.schema.json",
+  "title": "UXAgent AI review",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "run_id",
+    "generated_at",
+    "review_status",
+    "detector_status",
+    "process",
+    "source_findings",
+    "executive_summary",
+    "prioritized_findings",
+    "limitations"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "run_id": {"type": "string", "minLength": 1},
+    "generated_at": {"type": "string", "minLength": 1},
+    "review_status": {"enum": ["completed", "blocked"]},
+    "detector_status": {
+      "type": "object",
+      "required": ["usability", "functional", "accessibility"],
+      "properties": {
+        "usability": {"$ref": "#/$defs/detectorStatus"},
+        "functional": {"$ref": "#/$defs/detectorStatus"},
+        "accessibility": {"$ref": "#/$defs/detectorStatus"}
+      },
+      "additionalProperties": false
+    },
+    "process": {
+      "type": "object",
+      "required": ["inventory", "analysis", "verification", "decision"],
+      "properties": {
+        "inventory": {"type": "object"},
+        "analysis": {"type": "object"},
+        "verification": {"type": "object"},
+        "decision": {"type": "object"}
+      },
+      "additionalProperties": false
+    },
+    "source_findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["source_key", "source_detector", "issue"],
+        "properties": {
+          "source_key": {"type": "string", "minLength": 1},
+          "source_detector": {
+            "enum": ["usability", "functional", "accessibility"]
+          },
+          "issue": {"type": "object"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "executive_summary": {"type": "string", "minLength": 1},
+    "prioritized_findings": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/prioritizedFinding"}
+    },
+    "limitations": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    }
+  },
+  "$defs": {
+    "detectorStatus": {
+      "type": "object",
+      "required": [
+        "status",
+        "report_present",
+        "report_file",
+        "issue_count",
+        "reason",
+        "error"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "not_run",
+            "running",
+            "completed",
+            "skipped",
+            "failed",
+            "interrupted",
+            "unknown"
+          ]
+        },
+        "report_present": {"type": "boolean"},
+        "report_file": {"type": ["string", "null"]},
+        "issue_count": {"type": ["integer", "null"], "minimum": 0},
+        "reason": {"type": ["string", "null"]},
+        "error": {"type": ["string", "null"]}
+      },
+      "additionalProperties": false
+    },
+    "evidenceReference": {
+      "type": "object",
+      "required": ["source_key", "evidence_index"],
+      "properties": {
+        "source_key": {"type": "string", "minLength": 1},
+        "evidence_index": {"type": "integer", "minimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "prioritizedFinding": {
+      "type": "object",
+      "required": [
+        "rank",
+        "source_keys",
+        "relationship",
+        "verification_status",
+        "verification_rationale",
+        "evidence_refs",
+        "severity",
+        "severity_rationale",
+        "action",
+        "priority_rationale",
+        "recommendation"
+      ],
+      "properties": {
+        "rank": {"type": "integer", "minimum": 1},
+        "source_keys": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "relationship": {
+          "enum": ["duplicate", "related", "single"]
+        },
+        "verification_status": {
+          "enum": ["supported", "uncertain", "unsupported"]
+        },
+        "verification_rationale": {"type": "string", "minLength": 1},
+        "evidence_refs": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/evidenceReference"}
+        },
+        "severity": {"enum": ["critical", "high", "medium", "low"]},
+        "severity_rationale": {"type": "string", "minLength": 1},
+        "action": {"enum": ["fix", "investigate", "no_action"]},
+        "priority_rationale": {"type": "string", "minLength": 1},
+        "recommendation": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -7,6 +7,10 @@ from typing import Any, Callable, Optional
 import yaml
 
 from ..accessibility.detector import run_accessibility_detection
+from ..findings.status import (
+    initialize_detector_status,
+    run_detector_for_traces,
+)
 from ..functional.detector import run_functional_detection
 from ..usability.detector import run_usability_detection
 from .experiment import experiment_async
@@ -48,6 +52,7 @@ async def run_async(
     # Pass in a callback for updating progress
     on_progress: Optional[Callable[[dict], None]] = None,
     accessibility_detection: bool = False,
+    ai_reviewer: bool = False,
 ):
     ping = lambda e: _safe_ping(on_progress, e)
     # ---------------- 1) Personas ----------------
@@ -100,6 +105,7 @@ async def run_async(
             "total": total_agents,
         }
     )
+    initialize_detector_status(trace_dirs)
 
     # 3) Only AFTER experiments finish, run ALL surveys
     ping({"phase": "surveys", "status": "start", "total": total_agents})
@@ -121,7 +127,11 @@ async def run_async(
 
     if usability_detection:
         ping({"phase": "usability", "status": "start", "total": total_agents})
-        run_usability_detection(trace_dirs)
+        run_detector_for_traces(
+            "usability",
+            run_usability_detection,
+            trace_dirs,
+        )
         ping(
             {
                 "phase": "usability",
@@ -133,7 +143,16 @@ async def run_async(
 
     if functional_detection:
         ping({"phase": "functional", "status": "start", "total": total_agents})
-        run_functional_detection(trace_dirs)
+        run_detector_for_traces(
+            "functional",
+            run_functional_detection,
+            trace_dirs,
+            missing_input=lambda trace_dir: (
+                "action_result_trace.jsonl is missing."
+                if not (trace_dir / "action_result_trace.jsonl").is_file()
+                else None
+            ),
+        )
         ping(
             {
                 "phase": "functional",
@@ -145,10 +164,33 @@ async def run_async(
 
     if accessibility_detection:
         ping({"phase": "accessibility", "status": "start", "total": total_agents})
-        run_accessibility_detection(trace_dirs)
+        run_detector_for_traces(
+            "accessibility",
+            run_accessibility_detection,
+            trace_dirs,
+            missing_input=lambda trace_dir: (
+                "No raw HTML snapshots were found."
+                if not list(trace_dir.glob("raw_html/raw_html_*.html"))
+                else None
+            ),
+        )
         ping(
             {
                 "phase": "accessibility",
+                "status": "progress",
+                "current": total_agents,
+                "total": total_agents,
+            }
+        )
+
+    if ai_reviewer:
+        from ..reviewer.detector import run_ai_reviewer
+
+        ping({"phase": "ai_reviewer", "status": "start", "total": total_agents})
+        await run_ai_reviewer(trace_dirs)
+        ping(
+            {
+                "phase": "ai_reviewer",
                 "status": "progress",
                 "current": total_agents,
                 "total": total_agents,
@@ -177,5 +219,6 @@ if __name__ == "__main__":
             usability_detection=bool(cfg.get("usability_detection", False)),
             functional_detection=bool(cfg.get("functional_detection", False)),
             accessibility_detection=bool(cfg.get("accessibility_detection", False)),
+            ai_reviewer=bool(cfg.get("ai_reviewer", False)),
         )
     )

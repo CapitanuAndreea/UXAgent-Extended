@@ -89,6 +89,12 @@ def _load_cfg():
     show_default=True,
     help="Analyze saved HTML snapshots for accessibility issues.",
 )
+@click.option(
+    "--ai-reviewer/--no-ai-reviewer",
+    default=False,
+    show_default=True,
+    help="Review existing detector reports using the configured LLM.",
+)
 def main(
     record: bool,
     headless: bool,
@@ -101,6 +107,7 @@ def main(
     usability_detection: bool,
     functional_detection: bool,
     accessibility_detection: bool,
+    ai_reviewer: bool,
 ) -> None:
     """
     Run the simulated web agent using Click-based CLI options.
@@ -127,18 +134,47 @@ def main(
             max_steps=max_steps,
             wait_for_login=wait_for_login,
         )
+        from ..findings.status import initialize_detector_status, run_detector_for_traces
+
+        initialize_detector_status([trace_dir])
         if usability_detection:
             from ..usability.detector import run_usability_detection
 
-            run_usability_detection([trace_dir])
+            run_detector_for_traces(
+                "usability",
+                run_usability_detection,
+                [trace_dir],
+            )
         if functional_detection:
             from ..functional.detector import run_functional_detection
 
-            run_functional_detection([trace_dir])
+            run_detector_for_traces(
+                "functional",
+                run_functional_detection,
+                [trace_dir],
+                missing_input=lambda path: (
+                    "action_result_trace.jsonl is missing."
+                    if not (path / "action_result_trace.jsonl").is_file()
+                    else None
+                ),
+            )
         if accessibility_detection:
             from ..accessibility.detector import run_accessibility_detection
 
-            run_accessibility_detection([trace_dir])
+            run_detector_for_traces(
+                "accessibility",
+                run_accessibility_detection,
+                [trace_dir],
+                missing_input=lambda path: (
+                    "No raw HTML snapshots were found."
+                    if not list(path.glob("raw_html/raw_html_*.html"))
+                    else None
+                ),
+            )
+        if ai_reviewer:
+            from ..reviewer.detector import run_ai_reviewer
+
+            await run_ai_reviewer([trace_dir])
 
     asyncio.run(run_single())
 

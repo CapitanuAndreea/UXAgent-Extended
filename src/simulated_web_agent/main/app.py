@@ -14,6 +14,7 @@ PHASE_LABELS = {
     "usability": "Detecting usability issues",
     "functional": "Detecting functional issues",
     "accessibility": "Detecting accessibility issues",
+    "ai_reviewer": "Reviewing detected issues",
     "all": "All tasks",
 }
 progress_state = {
@@ -25,6 +26,7 @@ progress_state = {
         "usability": {"current": 0, "total": 0},
         "functional": {"current": 0, "total": 0},
         "accessibility": {"current": 0, "total": 0},
+        "ai_reviewer": {"current": 0, "total": 0},
     },
 }
 
@@ -116,6 +118,7 @@ def run_endpoint():
             usability_detection=bool(payload.get("usability_detection", False)),
             functional_detection=bool(payload.get("functional_detection", False)),
             accessibility_detection=bool(payload.get("accessibility_detection", False)),
+            ai_reviewer=bool(payload.get("ai_reviewer", False)),
             on_progress=log_progress,
         )
         return jsonify(result), 200
