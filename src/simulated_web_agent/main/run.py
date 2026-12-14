@@ -6,11 +6,12 @@ from typing import Any, Callable, Optional
 
 import yaml
 
+from ..accessibility.detector import run_accessibility_detection
+from ..functional.detector import run_functional_detection
+from ..usability.detector import run_usability_detection
 from .experiment import experiment_async
 from .persona import generate_personas
 from .survey import run_survey
-from ..functional.detector import run_functional_detection
-from ..usability.detector import run_usability_detection
 
 log = logging.getLogger("simulated_web_agent.main.run")
 logging.basicConfig(level=logging.INFO)
@@ -46,6 +47,7 @@ async def run_async(
     functional_detection: bool = False,
     # Pass in a callback for updating progress
     on_progress: Optional[Callable[[dict], None]] = None,
+    accessibility_detection: bool = False,
 ):
     ping = lambda e: _safe_ping(on_progress, e)
     # ---------------- 1) Personas ----------------
@@ -141,6 +143,18 @@ async def run_async(
             }
         )
 
+    if accessibility_detection:
+        ping({"phase": "accessibility", "status": "start", "total": total_agents})
+        run_accessibility_detection(trace_dirs)
+        ping(
+            {
+                "phase": "accessibility",
+                "status": "progress",
+                "current": total_agents,
+                "total": total_agents,
+            }
+        )
+
 
 def run(*args, **kwargs):
     asyncio.run(run_async(*args, **kwargs))
@@ -162,5 +176,6 @@ if __name__ == "__main__":
             rng_seed=cfg.get("rng_seed"),
             usability_detection=bool(cfg.get("usability_detection", False)),
             functional_detection=bool(cfg.get("functional_detection", False)),
+            accessibility_detection=bool(cfg.get("accessibility_detection", False)),
         )
     )

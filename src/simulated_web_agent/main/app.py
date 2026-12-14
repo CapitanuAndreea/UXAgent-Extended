@@ -13,6 +13,7 @@ PHASE_LABELS = {
     "surveys": "Filling surveys",
     "usability": "Detecting usability issues",
     "functional": "Detecting functional issues",
+    "accessibility": "Detecting accessibility issues",
     "all": "All tasks",
 }
 progress_state = {
@@ -23,6 +24,7 @@ progress_state = {
         "surveys": {"current": 0, "total": 0},
         "usability": {"current": 0, "total": 0},
         "functional": {"current": 0, "total": 0},
+        "accessibility": {"current": 0, "total": 0},
     },
 }
 
@@ -113,6 +115,7 @@ def run_endpoint():
             headless=headless,
             usability_detection=bool(payload.get("usability_detection", False)),
             functional_detection=bool(payload.get("functional_detection", False)),
+            accessibility_detection=bool(payload.get("accessibility_detection", False)),
             on_progress=log_progress,
         )
         return jsonify(result), 200

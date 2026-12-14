@@ -83,6 +83,12 @@ def _load_cfg():
     show_default=True,
     help="Analyze the completed run for functional interaction failures.",
 )
+@click.option(
+    "--accessibility-detection/--no-accessibility-detection",
+    default=False,
+    show_default=True,
+    help="Analyze saved HTML snapshots for accessibility issues.",
+)
 def main(
     record: bool,
     headless: bool,
@@ -94,6 +100,7 @@ def main(
     use_user_data_dir: bool,
     usability_detection: bool,
     functional_detection: bool,
+    accessibility_detection: bool,
 ) -> None:
     """
     Run the simulated web agent using Click-based CLI options.
@@ -128,6 +135,10 @@ def main(
             from ..functional.detector import run_functional_detection
 
             run_functional_detection([trace_dir])
+        if accessibility_detection:
+            from ..accessibility.detector import run_accessibility_detection
+
+            run_accessibility_detection([trace_dir])
 
     asyncio.run(run_single())
 
