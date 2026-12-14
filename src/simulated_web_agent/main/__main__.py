@@ -71,6 +71,12 @@ def _load_cfg():
     show_default=True,
     help="User data directory for the browser.",
 )
+@click.option(
+    "--usability-detection/--no-usability-detection",
+    default=False,
+    show_default=True,
+    help="Analyze the completed run for usability issues.",
+)
 def main(
     record: bool,
     headless: bool,
@@ -80,6 +86,7 @@ def main(
     max_steps: int,
     wait_for_login: bool,
     use_user_data_dir: bool,
+    usability_detection: bool,
 ) -> None:
     """
     Run the simulated web agent using Click-based CLI options.
@@ -95,8 +102,8 @@ def main(
     if not use_user_data_dir:
         cfg.environment.browser.user_data_dir = None
 
-    asyncio.run(
-        _run_for_persona_and_intent(
+    async def run_single():
+        trace_dir = await _run_for_persona_and_intent(
             cfg=cfg,
             persona_info={
                 "persona": persona,
@@ -106,7 +113,12 @@ def main(
             max_steps=max_steps,
             wait_for_login=wait_for_login,
         )
-    )
+        if usability_detection:
+            from ..usability.detector import run_usability_detection
+
+            run_usability_detection([trace_dir])
+
+    asyncio.run(run_single())
 
 
 if __name__ == "__main__":

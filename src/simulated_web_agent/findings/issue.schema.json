@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uxagent-extended.local/schemas/issue.schema.json",
+  "title": "UXAgent finding",
+  "description": "Normalized issue emitted by a UXAgent post-run detector.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "description",
+    "category",
+    "page_url",
+    "evidence",
+    "severity",
+    "remediation",
+    "evidence_status",
+    "confidence",
+    "source_detector"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1
+    },
+    "page_url": {
+      "type": "string"
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/evidence"
+      }
+    },
+    "severity": {
+      "enum": ["critical", "high", "medium", "low"]
+    },
+    "remediation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence_status": {
+      "enum": [
+        "confirmed",
+        "supported",
+        "weakly_supported",
+        "opinion_only",
+        "hypothesis"
+      ]
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "source_detector": {
+      "enum": ["usability", "functional", "accessibility"]
+    }
+  },
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "source", "step", "page_url", "content", "data"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "step": {
+          "type": ["integer", "null"]
+        },
+        "page_url": {
+          "type": ["string", "null"]
+        },
+        "content": {
+          "type": ["string", "null"]
+        },
+        "data": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

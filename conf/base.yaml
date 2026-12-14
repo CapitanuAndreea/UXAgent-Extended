@@ -100,6 +100,10 @@ llm_provider: "openai"     # Provider: "openai" or "aws" or "anthropic"
 debug: false           # Enable debug logging and detailed output
 log_level: DEBUG        # Logging level: DEBUG, INFO, WARNING, ERROR
 
+# Usability issue detection runs only after a simulation and survey complete.
+usability_detection:
+  enabled: false
+
 # ============================================================================
 # HYDRA SETTINGS
 # ============================================================================

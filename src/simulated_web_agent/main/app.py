@@ -11,6 +11,7 @@ PHASE_LABELS = {
     "personas": "Generating personas",
     "agents": "Running agents",
     "surveys": "Filling surveys",
+    "usability": "Detecting usability issues",
     "all": "All tasks",
 }
 progress_state = {
@@ -19,6 +20,7 @@ progress_state = {
         "personas": {"current": 0, "total": 0},
         "agents": {"current": 0, "total": 0},
         "surveys": {"current": 0, "total": 0},
+        "usability": {"current": 0, "total": 0},
     },
 }
 
@@ -107,6 +109,7 @@ def run_endpoint():
             questionnaire=payload["questionnaire"],
             # optional
             headless=headless,
+            usability_detection=bool(payload.get("usability_detection", False)),
             on_progress=log_progress,
         )
         return jsonify(result), 200
