@@ -58,7 +58,7 @@ async def _run_for_persona_and_intent(
     )
     # save persona and intent
     (base_dir / "runs" / run_name / "basic_info.json").write_text(
-        json.dumps(persona_info)
+        json.dumps({**persona_info, "start_url": start_url})
     )
     context.run_path.set(trace_dir)
     steps_taken = 0
@@ -183,6 +183,44 @@ async def _run_for_persona_and_intent(
             print(f"Taking action {action}")
             print(f"Action: {steps_taken + 1} out of {max_steps}")
             obs = await env.step(action)
+            try:
+                action_data = json.loads(action)
+            except json.JSONDecodeError:
+                action_data = {"raw": action}
+            tabs = obs.get("tabs") or []
+            active_tab = next(
+                (
+                    tab
+                    for tab in tabs
+                    if isinstance(tab, dict) and tab.get("is_active")
+                ),
+                next(
+                    (
+                        tab
+                        for tab in tabs
+                        if isinstance(tab, dict) and tab.get("url")
+                    ),
+                    {},
+                ),
+            )
+            with open(
+                trace_dir / "action_result_trace.jsonl",
+                "a",
+                encoding="utf-8",
+            ) as f:
+                f.write(
+                    json.dumps(
+                        {
+                            "step": steps_taken,
+                            "action": action_data,
+                            "page_url": active_tab.get("url", ""),
+                            "error": obs.get("error"),
+                            "terminated": obs.get("terminated", False),
+                        },
+                        ensure_ascii=False,
+                    )
+                    + "\n"
+                )
             steps_taken += 1
 
             if obs.get("terminated"):

@@ -77,6 +77,12 @@ def _load_cfg():
     show_default=True,
     help="Analyze the completed run for usability issues.",
 )
+@click.option(
+    "--functional-detection/--no-functional-detection",
+    default=False,
+    show_default=True,
+    help="Analyze the completed run for functional interaction failures.",
+)
 def main(
     record: bool,
     headless: bool,
@@ -87,6 +93,7 @@ def main(
     wait_for_login: bool,
     use_user_data_dir: bool,
     usability_detection: bool,
+    functional_detection: bool,
 ) -> None:
     """
     Run the simulated web agent using Click-based CLI options.
@@ -117,6 +124,10 @@ def main(
             from ..usability.detector import run_usability_detection
 
             run_usability_detection([trace_dir])
+        if functional_detection:
+            from ..functional.detector import run_functional_detection
+
+            run_functional_detection([trace_dir])
 
     asyncio.run(run_single())
 

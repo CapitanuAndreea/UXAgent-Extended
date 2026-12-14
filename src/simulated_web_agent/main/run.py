@@ -9,6 +9,7 @@ import yaml
 from .experiment import experiment_async
 from .persona import generate_personas
 from .survey import run_survey
+from ..functional.detector import run_functional_detection
 from ..usability.detector import run_usability_detection
 
 log = logging.getLogger("simulated_web_agent.main.run")
@@ -42,6 +43,7 @@ async def run_async(
     example_persona: str = None,
     rng_seed: int | None = None,
     usability_detection: bool = False,
+    functional_detection: bool = False,
     # Pass in a callback for updating progress
     on_progress: Optional[Callable[[dict], None]] = None,
 ):
@@ -127,6 +129,18 @@ async def run_async(
             }
         )
 
+    if functional_detection:
+        ping({"phase": "functional", "status": "start", "total": total_agents})
+        run_functional_detection(trace_dirs)
+        ping(
+            {
+                "phase": "functional",
+                "status": "progress",
+                "current": total_agents,
+                "total": total_agents,
+            }
+        )
+
 
 def run(*args, **kwargs):
     asyncio.run(run_async(*args, **kwargs))
@@ -147,5 +161,6 @@ if __name__ == "__main__":
             headless=True,
             rng_seed=cfg.get("rng_seed"),
             usability_detection=bool(cfg.get("usability_detection", False)),
+            functional_detection=bool(cfg.get("functional_detection", False)),
         )
     )
